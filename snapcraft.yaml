@@ -4,11 +4,7 @@ version: '26.07'
 adopt-info: mpc-qt-app
 platforms:
   amd64:
-    build-on: [amd64]
-    build-for: [amd64]
   arm64:
-    build-on: [arm64]
-    build-for: [arm64]
 grade: stable
 confinement: strict
 icon: mpc-qt.svg
@@ -21,7 +17,8 @@ apps:
     extensions: [kde-neon-6]
     environment:
       QT_QPA_PLATFORMTHEME: xdgdesktopportal
-      PYTHONPATH: $SNAP/usr/lib/python3/dist-packages:$SNAP/lib/python3.12/site-packages:$PYTHONPATH
+      PYTHONPATH: $SNAP/kf6/usr/lib/python3/dist-packages:$SNAP/lib/python3.12/site-packages
+      PATH: $PATH:$SNAP/lib/python3.12/site-packages/bin
     plugs:
       - screen-inhibit-control
       - home
@@ -44,31 +41,20 @@ package-repositories:
     key-id: F4E48910A020E77056748B745738AE8480447DDF
 
 parts:
-  mpc-qt-app:
-    plugin: cmake
-    source: https://github.com/mpc-qt/mpc-qt.git
-    source-tag: v$SNAPCRAFT_PROJECT_VERSION
-    parse-info: [data/io.github.mpc_qt.mpc-qt.metainfo.xml]
+  dependencies:
+    plugin: dump
+    source:
+      - on amd64: https://github.com/denoland/deno/releases/download/v2.9.8/deno-x86_64-unknown-linux-gnu.zip
+      - on arm64: https://github.com/denoland/deno/releases/download/v2.9.8/deno-aarch64-unknown-linux-gnu.zip
     build-packages:
-      - libmpv-dev
-      - libboost-dev
-      - libproxy-dev
-    cmake-parameters:
-      - -DCMAKE_INSTALL_PREFIX=/usr
-      - -DMPCQT_VERSION=$SNAPCRAFT_PROJECT_VERSION-Kyu
-      - -DCMAKE_BUILD_TYPE=RelWithDebInfo
+      - python3-pip
+    stage-packages: [libmpv2]
     override-build: |
       craftctl default
-      sed -i 's|Name=Media Player Classic Qute Theater|Name=MPC-QT [Kyu]|' $CRAFT_PART_INSTALL/usr/share/applications/io.github.mpc_qt.mpc-qt.desktop
-
-  dependencies:
-    after: [mpc-qt-app]
-    plugin: python
-    source: .
-    stage-packages:
-      - libmpv2
-    python-packages:
-      - yt-dlp
+      python3 -m pip install --upgrade --target="$CRAFT_PART_INSTALL/lib/python3.12/site-packages" yt-dlp yt-dlp-ejs mpv
+      sed -i '1s|^#!/snap/gnome-core26-sdk/current/usr/bin/python3|#!/usr/bin/env python3|' $CRAFT_PART_INSTALL/lib/python3.12/site-packages/bin/yt-dlp
+    organize:
+      deno: bin/deno
 
   kf6-cleanup:
     after: [dependencies]
@@ -84,3 +70,18 @@ parts:
       for snap in "kf6-core24" "gtk-common-themes"; do
           cd "/snap/$snap/current" && find . -type f,l \( -name "*.so.*" -o -name "*.so" \) -exec rm -f "$CRAFT_PRIME/{}" \;
       done
+
+  mpc-qt-app:
+    after: [kf6-cleanup]
+    plugin: cmake
+    source: https://github.com/mpc-qt/mpc-qt.git
+    source-tag: v$SNAPCRAFT_PROJECT_VERSION
+    parse-info: [data/io.github.mpc_qt.mpc-qt.metainfo.xml]
+    build-packages:
+      - libmpv-dev
+      - libboost-dev
+      - libproxy-dev
+    cmake-parameters:
+      - -DCMAKE_INSTALL_PREFIX=/usr
+      - -DMPCQT_VERSION=$SNAPCRAFT_PROJECT_VERSION-Kyu
+      - -DCMAKE_BUILD_TYPE=RelWithDebInfo
